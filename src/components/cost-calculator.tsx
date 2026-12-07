@@ -18,7 +18,7 @@ type Product = {
   vendor: string;
   price: number;
   category: string | null;
-  normalizedPricePerKg: number | null;
+  normalizedPricePerKg: number;
   inStock: boolean | null;
   isOrganic: boolean;
 };
@@ -39,6 +39,7 @@ export function CostCalculator() {
           const organicProducts = data.filter((product: Product) =>
             product.category === "chicken" &&
             product.isOrganic &&
+            product.normalizedPricePerKg &&
             product.inStock !== false
           );
           setProducts(organicProducts);
@@ -55,27 +56,23 @@ export function CostCalculator() {
     if (value !== "custom") {
       const product = products.find((p) => p.id === value);
       if (product) {
-        setOrganicPrice(product.normalizedPricePerKg ?? product.price);
+        setOrganicPrice(product.normalizedPricePerKg);
       }
     }
   };
 
-  // Constants
-  const BROILER_WASTAGE_PERCENTAGE = 0.30; // 30% wastage
-  // User assumption: after removing wastage, 70% of broiler weight is solid meat.
-  
-  const solidMeatRatio = 1 - BROILER_WASTAGE_PERCENTAGE;
+  // Both birds lose roughly the same share to feathers, skin, and offal, so the
+  // same waste applies to each side of the comparison.
+  const WASTAGE_PERCENTAGE = 0.30;
+  const solidMeatRatio = 1 - WASTAGE_PERCENTAGE;
 
-  // Calculations
   const monthlyBroilerCost = broilerPrice * broilerConsumption;
   const solidMeatKg = broilerConsumption * solidMeatRatio;
-  const broilerRealCostPerKg = monthlyBroilerCost / solidMeatKg;
+  const broilerRealCostPerKg = broilerPrice / solidMeatRatio;
 
-  // Organic Comparison
-  // User Logic: Calculate cost based on the "Solid Meat" weight, not the raw broiler weight.
-  // This assumes the user switches to buying the *equivalent weight* of the meat they actually consume.
-  const organicCostForSameAmount = solidMeatKg * organicPrice;
-  
+  // Buying the same amount of solid meat means buying the same whole-bird weight.
+  const organicCostForSameAmount = organicPrice * broilerConsumption;
+
   const extraCost = organicCostForSameAmount - monthlyBroilerCost;
 
   return (
@@ -151,7 +148,7 @@ export function CostCalculator() {
             <div>
               <p className="text-sm text-muted-foreground">Solid Meat You Get</p>
               <p className="text-xl font-bold">{solidMeatKg.toFixed(2)} kg</p>
-              <p className="text-xs text-muted-foreground">(70% of broiler weight)</p>
+              <p className="text-xs text-muted-foreground">(70% of whole-bird weight, for both)</p>
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Real Cost of Broiler (Solid Meat)</p>
@@ -165,7 +162,7 @@ export function CostCalculator() {
               <p className="text-sm text-muted-foreground">Est. Monthly Organic Cost</p>
               <p className="text-xl font-bold text-green-600">{organicCostForSameAmount.toFixed(0)} Tk</p>
               <p className="text-xs text-muted-foreground">
-                (Calculated on {solidMeatKg.toFixed(2)} kg solid meat)
+                (For the same {solidMeatKg.toFixed(2)} kg solid meat)
               </p>
             </div>
           </div>
@@ -185,6 +182,5 @@ export function CostCalculator() {
 }
 
 function providerPriceLabel(product: Product) {
-  const pricePerKg = product.normalizedPricePerKg ?? product.price;
-  return `${pricePerKg} Tk/kg`;
+  return `${product.normalizedPricePerKg} Tk/kg`;
 }

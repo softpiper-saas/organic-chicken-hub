@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { LayoutGrid, List } from "lucide-react";
+import { bestValueIds, compareByPrice } from "@/lib/product-pricing";
 
 type Product = {
   id: string;
@@ -92,17 +93,13 @@ export function ProductList() {
   );
 
   const sortedProducts = [...filteredProducts].sort((a, b) => {
-    const aPrice = normalizedComparablePrice(a);
-    const bPrice = normalizedComparablePrice(b);
-    if (sortBy === "price-asc") return aPrice - bPrice;
-    if (sortBy === "price-desc") return bPrice - aPrice;
+    if (sortBy === "price-asc") return compareByPrice(a, b);
+    if (sortBy === "price-desc") return compareByPrice(a, b, -1);
     if (sortBy === "name") return a.name.localeCompare(b.name);
     return 0;
   });
 
-  const bestValueProductId = products
-    .filter((p) => p.isOrganic)
-    .sort((a, b) => normalizedComparablePrice(a) - normalizedComparablePrice(b))[0]?.id;
+  const bestValueProductIds = bestValueIds(products.filter((product) => product.isOrganic));
 
   if (loading) {
     return <div className="text-center py-10">Loading organic goodness...</div>;
@@ -111,14 +108,7 @@ export function ProductList() {
   if (products.length === 0) {
     return (
       <div className="text-center py-10">
-        <p className="text-muted-foreground mb-4">No products found yet.</p>
-        <Button onClick={async () => {
-            setLoading(true);
-            await fetch("/api/scrape", { method: "POST" });
-            window.location.reload();
-        }}>
-          Refresh / Scrape Data
-        </Button>
+        <p className="text-muted-foreground">No products found yet. Please check back soon.</p>
       </div>
     );
   }
@@ -182,7 +172,7 @@ export function ProductList() {
       {viewMode === "grid" && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {sortedProducts.map((product) => (
-            <Card key={product.id} className={`overflow-hidden hover:shadow-lg transition-shadow flex flex-col ${product.id === bestValueProductId ? 'ring-2 ring-primary' : ''}`}>
+            <Card key={product.id} className={`overflow-hidden hover:shadow-lg transition-shadow flex flex-col ${bestValueProductIds.has(product.id) ? 'ring-2 ring-primary' : ''}`}>
               <div className="relative h-48 w-full shrink-0">
                 <Image
                   src={product.imageUrl || "https://placehold.co/600x400?text=No+Image"}
@@ -197,7 +187,7 @@ export function ProductList() {
                     {product.category && (
                         <Badge variant="secondary">{categoryLabel(product.category)}</Badge>
                     )}
-                    {product.id === bestValueProductId && (
+                    {bestValueProductIds.has(product.id) && (
                         <Badge className="bg-yellow-500 hover:bg-yellow-600 text-black">Best Value</Badge>
                     )}
                 </div>
@@ -242,7 +232,7 @@ export function ProductList() {
             </TableHeader>
             <TableBody>
               {sortedProducts.map((product) => (
-                <TableRow key={product.id} className={product.id === bestValueProductId ? "bg-muted/50" : ""}>
+                <TableRow key={product.id} className={bestValueProductIds.has(product.id) ? "bg-muted/50" : ""}>
                   <TableCell>
                     <div className="relative h-16 w-16 rounded overflow-hidden">
                         <Image
@@ -257,7 +247,7 @@ export function ProductList() {
                     <div className="font-medium">{product.name}</div>
                     {product.category && <Badge variant="secondary" className="mr-2 mt-1">{categoryLabel(product.category)}</Badge>}
                     {product.isOrganic && <Badge variant="outline" className="text-green-600 border-green-600 mt-1">Organic</Badge>}
-                    {product.id === bestValueProductId && <Badge variant="secondary" className="ml-2 bg-yellow-100 text-yellow-800 hover:bg-yellow-200">Best Value</Badge>}
+                    {bestValueProductIds.has(product.id) && <Badge variant="secondary" className="ml-2 bg-yellow-100 text-yellow-800 hover:bg-yellow-200">Best Value</Badge>}
                     {product.description && <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{product.description}</p>}
                   </TableCell>
                   <TableCell>{product.vendor}</TableCell>
@@ -278,10 +268,6 @@ export function ProductList() {
       )}
     </div>
   );
-}
-
-function normalizedComparablePrice(product: Product) {
-  return product.normalizedPricePerKg ?? product.normalizedPricePerUnit ?? product.price;
 }
 
 function packageUnitLabel(unit: string) {

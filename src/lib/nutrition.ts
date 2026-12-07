@@ -87,8 +87,9 @@ export function toDailyBudget(amount: number, period: BudgetPeriod) {
 }
 
 export function inferCategoryFromProduct(product: PlannerProduct): FoodCategory | null {
-  if (product.category && knownCategory(product.category)) {
-    return product.category;
+  if (product.category) {
+    // Custom categories such as "honey" are not protein foods.
+    return knownCategory(product.category) ? product.category : null;
   }
 
   const searchable = `${product.name} ${product.vendor}`.toLowerCase();
@@ -99,14 +100,21 @@ export function inferCategoryFromProduct(product: PlannerProduct): FoodCategory 
     }
   }
 
-  return product.isOrganic ? "chicken" : null;
+  return null;
 }
 
 function knownCategory(value: string): value is FoodCategory {
   return Object.keys(categoryKeywords).includes(value);
 }
 
+const bonelessChickenPattern = /\b(boneless|breast|fillet|keema|mince|minced)\b/i;
+
 export function profileForCategory(category: FoodCategory, productName?: string) {
+  if (category === "chicken") {
+    const foodType = productName && bonelessChickenPattern.test(productName) ? "chicken_boneless" : "chicken";
+    return nutritionProfiles.find((profile) => profile.foodType === foodType);
+  }
+
   if (category === "nuts" && productName) {
     const lowerName = productName.toLowerCase();
     if (lowerName.includes("peanut")) {
@@ -168,30 +176,37 @@ function candidateFromProfile(profile: NutritionProfile): ProteinCandidate {
   };
 }
 
+/** Price per kg, piece, or serving. Null when the package is unknown, since a pack price would mislead. */
+function productBasePrice(product: PlannerProduct, profile: NutritionProfile) {
+  if (profile.priceBasis === "unit") return product.normalizedPricePerUnit ?? null;
+  if (!product.normalizedPricePerKg) return null;
+  if (profile.priceBasis === "kg") return product.normalizedPricePerKg;
+
+  return profile.gramsPerServing
+    ? (product.normalizedPricePerKg * profile.gramsPerServing) / 1000
+    : null;
+}
+
 function candidateFromProduct(product: PlannerProduct): ProteinCandidate | null {
   if (product.inStock === false) return null;
 
   const category = inferCategoryFromProduct(product);
   if (!category) return null;
 
+  // Bone-in and boneless chicken share a stored food type, so the name decides.
   const profile =
-    nutritionProfiles.find((item) => item.foodType === product.foodType) ||
+    (category !== "chicken" &&
+      nutritionProfiles.find(
+        (item) => item.foodType === product.foodType && item.category === category
+      )) ||
     profileForCategory(category, product.name);
   if (!profile) return null;
 
+  const basePrice = productBasePrice(product, profile);
+  if (!basePrice) return null;
+
   const base = candidateFromProfile(profile);
-  const costPerBaseUnit =
-    profile.priceBasis === "kg"
-      ? (product.normalizedPricePerKg ?? product.price) / 1000
-      : profile.priceBasis === "unit"
-        ? product.normalizedPricePerUnit ?? product.price
-        : product.price;
-  const priceForLabel =
-    profile.priceBasis === "kg"
-      ? product.normalizedPricePerKg ?? product.price
-      : profile.priceBasis === "unit"
-        ? product.normalizedPricePerUnit ?? product.price
-        : product.price;
+  const costPerBaseUnit = profile.priceBasis === "kg" ? basePrice / 1000 : basePrice;
 
   return {
     ...base,
@@ -202,7 +217,7 @@ function candidateFromProduct(product: PlannerProduct): ProteinCandidate | null 
     source: "scraped_product",
     isOrganic: Boolean(product.isOrganic),
     costPerBaseUnit,
-    priceLabel: priceLabelForProfile(profile, priceForLabel),
+    priceLabel: priceLabelForProfile(profile, basePrice),
   };
 }
 

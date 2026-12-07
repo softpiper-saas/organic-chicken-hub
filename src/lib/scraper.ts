@@ -7,10 +7,11 @@ import {
   vendors,
 } from "@/db/schema";
 import { profileForCategory } from "@/lib/nutrition";
+import { isFoodCategory, resolveProductCategory } from "@/lib/category-inference";
+import { normalizePackagePrice, packageFromText } from "@/lib/product-pricing";
 import { normalizeProductUrl } from "@/lib/product-url";
-import { FoodCategory } from "@/types/protein-planner";
 import { eq } from "drizzle-orm";
-import FirecrawlApp from '@mendable/firecrawl-js';
+import { FirecrawlAppV1 } from "@mendable/firecrawl-js";
 import { z } from "zod/v3";
 
 const productExtractSchema = z.object({
@@ -52,21 +53,16 @@ type ScrapeTarget = {
   sourceType: string | null;
 };
 
-// Initialize Firecrawl
-const firecrawl = new FirecrawlApp({
-  apiKey: process.env.FIRECRAWL_API_KEY,
-}) as unknown as FirecrawlScrapeClient;
+let firecrawl: FirecrawlScrapeClient | null = null;
 
-const knownCategories: FoodCategory[] = [
-  "chicken",
-  "egg",
-  "fish",
-  "lentil",
-  "nuts",
-  "seeds",
-  "dairy",
-  "beef",
-];
+// Created on first use so builds do not need the API key. The v1 client is
+// required: the package's default client dropped the "extract" format.
+function getFirecrawl() {
+  firecrawl ??= new FirecrawlAppV1({
+    apiKey: process.env.FIRECRAWL_API_KEY,
+  }) as unknown as FirecrawlScrapeClient;
+  return firecrawl;
+}
 
 const organicPositivePatterns = [
   /\bcertified\s+organic\b/i,
@@ -87,27 +83,6 @@ const organicNegativePatterns = [
   /ব্রয়লার/u,
   /ব্রয়লার/u,
 ];
-
-function normalizeCategorySlug(value?: string | null): FoodCategory {
-  const normalized = value?.toLowerCase().replace(/[^a-z]+/g, "_").replace(/^_|_$/g, "");
-  if (knownCategories.includes(normalized as FoodCategory)) {
-    return normalized as FoodCategory;
-  }
-
-  return "chicken";
-}
-
-function normalizePackageUnit(value?: string) {
-  const normalized = value?.toLowerCase().trim();
-  if (!normalized) return null;
-
-  if (["kg", "kilogram", "kilograms"].includes(normalized)) return "kg";
-  if (["g", "gm", "gram", "grams"].includes(normalized)) return "g";
-  if (["pc", "pcs", "piece", "pieces", "egg", "eggs"].includes(normalized)) return "pc";
-  if (["serving", "servings"].includes(normalized)) return "serving";
-
-  return normalized;
-}
 
 function decodeHtmlEntities(value: string) {
   const namedEntities: Record<string, string> = {
@@ -192,36 +167,6 @@ function extractPriceFromHtml(html: string) {
   return parsePriceValue(html.match(/"price"\s*:\s*"?([0-9][0-9,.]*)"?/i)?.[1]);
 }
 
-function extractPackageFromText(text: string) {
-  const match = text.match(/(\d+(?:\.\d+)?)\s*(kg|kilogram|kilograms|g|gm|gram|grams|pcs?|pieces?|eggs?)/i);
-  if (!match) return {};
-
-  return {
-    packageSize: Number(match[1]),
-    packageUnit: normalizePackageUnit(match[2]) ?? undefined,
-  };
-}
-
-function inferCategoryFromText(text: string, fallback?: string | null): FoodCategory {
-  const configuredCategory = fallback?.toLowerCase().replace(/[^a-z]+/g, "_").replace(/^_|_$/g, "");
-  if (knownCategories.includes(configuredCategory as FoodCategory)) {
-    return configuredCategory as FoodCategory;
-  }
-
-  const categorySignals: Array<[FoodCategory, RegExp]> = [
-    ["fish", /\b(fish|rui|ilish|hilsa|pabda|katla|tilapia|salmon|tuna|shrimp|prawn)\b|মাছ/iu],
-    ["nuts", /\b(nut|nuts|almond|cashew|pistachio|walnut|peanut)\b|বাদাম/iu],
-    ["seeds", /\b(seed|seeds|chia|flax|pumpkin|sunflower)\b/iu],
-    ["egg", /\b(egg|eggs)\b|ডিম/iu],
-    ["lentil", /\b(lentil|dal|daal)\b|ডাল/iu],
-    ["dairy", /\b(milk|yogurt|curd|paneer|cheese)\b|দুধ/iu],
-    ["beef", /\b(beef|meat)\b|গরু/iu],
-    ["chicken", /\b(chicken|broiler|sonali)\b|মুরগি/iu],
-  ];
-
-  return categorySignals.find(([, pattern]) => pattern.test(text))?.[0] ?? "chicken";
-}
-
 function productSearchText(
   product: ExtractedProduct,
   config: ScrapeTarget,
@@ -258,64 +203,7 @@ function inferOrganicStatus(
   return product.isOrganic === true;
 }
 
-function normalizePrices(product: ExtractedProduct, category: FoodCategory) {
-  const unit = normalizePackageUnit(product.packageUnit);
-  const size = product.packageSize;
-
-  if (unit === "kg" && size && size > 0) {
-    return {
-      packageSize: Math.round(size * 1000),
-      packageUnit: "g",
-      normalizedPricePerKg: Math.round(product.price / size),
-      normalizedPricePerUnit: null,
-    };
-  }
-
-  if (unit === "g" && size && size > 0) {
-    return {
-      packageSize: Math.round(size),
-      packageUnit: "g",
-      normalizedPricePerKg: Math.round(product.price / (size / 1000)),
-      normalizedPricePerUnit: null,
-    };
-  }
-
-  if (unit === "pc" && size && size > 0) {
-    return {
-      packageSize: Math.round(size),
-      packageUnit: "pc",
-      normalizedPricePerKg: null,
-      normalizedPricePerUnit: Math.round(product.price / size),
-    };
-  }
-
-  if (unit === "pc") {
-    return {
-      packageSize: 1,
-      packageUnit: "pc",
-      normalizedPricePerKg: null,
-      normalizedPricePerUnit: Math.round(product.price),
-    };
-  }
-
-  if (category === "egg") {
-    return {
-      packageSize: size ? Math.round(size) : 1,
-      packageUnit: "pc",
-      normalizedPricePerKg: null,
-      normalizedPricePerUnit: size && size > 0 ? Math.round(product.price / size) : Math.round(product.price),
-    };
-  }
-
-  return {
-    packageSize: size ? Math.round(size) : null,
-    packageUnit: unit,
-    normalizedPricePerKg: Math.round(product.price),
-    normalizedPricePerUnit: null,
-  };
-}
-
-async function findOrCreateCategory(category: FoodCategory) {
+async function findOrCreateCategory(category: string) {
   const existing = await db
     .select()
     .from(productCategories)
@@ -334,7 +222,7 @@ async function findOrCreateCategory(category: FoodCategory) {
   return inserted[0];
 }
 
-async function findOrCreateVendor(name: string, url: string, category: FoodCategory) {
+async function findOrCreateVendor(name: string, url: string, category: string | null) {
   const vendorUrl = new URL(url).origin;
   const existing = await db.select().from(vendors).where(eq(vendors.url, vendorUrl));
 
@@ -388,8 +276,7 @@ async function scrapeProductPageFallback(config: ScrapeTarget): Promise<Extracte
     const imageUrl =
       extractMetaContent(html, "og:image") ??
       extractMetaContent(html, "twitter:image");
-    const category = inferCategoryFromText(`${name} ${description ?? ""}`, config.category);
-    const packageInfo = extractPackageFromText(name);
+    const packageInfo = packageFromText(name);
 
     return {
       name,
@@ -397,9 +284,8 @@ async function scrapeProductPageFallback(config: ScrapeTarget): Promise<Extracte
       price,
       vendor: config.vendorName || new URL(config.url).hostname,
       url: config.url,
-      category,
-      packageSize: packageInfo.packageSize,
-      packageUnit: packageInfo.packageUnit,
+      packageSize: packageInfo?.size,
+      packageUnit: packageInfo?.unit,
       imageUrl,
       inStock: !/(sold\s*out|out\s+of\s+stock|stock\s+out)/i.test(cleanText(html) ?? ""),
     };
@@ -415,17 +301,48 @@ function extractedProductsFromResult(extract: ProductScrapeResponse["extract"]) 
   return [extract];
 }
 
+function normalizeScrapedPrice(
+  data: ExtractedProduct,
+  category: string | null,
+  existing?: typeof products.$inferSelect
+) {
+  const scraped = normalizePackagePrice({ ...data, category });
+  const isComparable =
+    scraped.normalizedPricePerKg !== null ||
+    (category === "egg" && scraped.normalizedPricePerUnit !== null);
+  if (isComparable || !existing?.packageSize || !existing.packageUnit) return scraped;
+
+  // Keep a package size an admin already filled in when the page does not state one.
+  // Older scrapes stored "1 pc" for every egg pack of unknown size, so skip those.
+  if (category === "egg" && existing.packageSize <= 1) return scraped;
+
+  return normalizePackagePrice({
+    name: data.name,
+    price: data.price,
+    category,
+    packageSize: existing.packageSize,
+    packageUnit: existing.packageUnit,
+  });
+}
+
 async function upsertProduct(data: ExtractedProduct, config: ScrapeTarget) {
   const productUrl = normalizeProductUrl(data.url || config.url, config.url);
-  const category = normalizeCategorySlug(data.category || config.category);
-  const categoryRecord = await findOrCreateCategory(category);
+  const existing = await db.select().from(products).where(eq(products.url, productUrl));
+  const existingCategory = existing[0]?.category ?? null;
+  const category =
+    resolveProductCategory({
+      name: data.name,
+      extractedCategory: data.category,
+      sourceCategory: config.category,
+    }) ??
+    // Keep custom categories an admin assigned, such as "honey".
+    (isFoodCategory(existingCategory) ? null : existingCategory);
+  const categoryRecord = category ? await findOrCreateCategory(category) : null;
   const vendorName = data.vendor || config.vendorName || new URL(config.url).hostname;
   const vendorRecord = await findOrCreateVendor(vendorName, productUrl, category);
-  const profile = profileForCategory(category, data.name);
-  const normalizedPrices = normalizePrices(data, category);
+  const profile = isFoodCategory(category) ? profileForCategory(category, data.name) : undefined;
   const isOrganic = inferOrganicStatus(data, config, productUrl, vendorName);
-
-  const existing = await db.select().from(products).where(eq(products.url, productUrl));
+  const normalizedPrices = normalizeScrapedPrice(data, category, existing[0]);
 
   if (existing.length > 0) {
     const previousPrice = existing[0].price;
@@ -437,7 +354,7 @@ async function upsertProduct(data: ExtractedProduct, config: ScrapeTarget) {
         vendor: vendorName,
         vendorId: vendorRecord.id,
         sourceConfigId: config.id ?? existing[0].sourceConfigId,
-        categoryId: categoryRecord.id,
+        categoryId: categoryRecord?.id ?? null,
         category,
         foodType: data.foodType || profile?.foodType,
         packageSize: normalizedPrices.packageSize,
@@ -469,7 +386,7 @@ async function upsertProduct(data: ExtractedProduct, config: ScrapeTarget) {
     vendor: vendorName,
     vendorId: vendorRecord.id,
     sourceConfigId: config.id ?? null,
-    categoryId: categoryRecord.id,
+    categoryId: categoryRecord?.id ?? null,
     category,
     foodType: data.foodType || profile?.foodType,
     url: productUrl,
@@ -491,6 +408,11 @@ async function upsertProduct(data: ExtractedProduct, config: ScrapeTarget) {
   return { ...data, url: productUrl, category, foodType: data.foodType || profile?.foodType, isOrganic, status: "inserted" };
 }
 
+const categoryPromptRule =
+  "category must be one of chicken, egg, fish, lentil, nuts, seeds, dairy, beef, or other, based on the product itself.";
+const packagePromptRule =
+  "packageSize and packageUnit must describe what the listed price buys. If the price is per kg, return packageSize 1 and packageUnit kg. Leave both out when the page does not state them; never guess.";
+
 async function scrapeTargets(configs: ScrapeTarget[], updateConfigTimestamps: boolean) {
   const results = [];
 
@@ -501,12 +423,12 @@ async function scrapeTargets(configs: ScrapeTarget[], updateConfigTimestamps: bo
       let scrapeResult: ProductScrapeResponse | null = null;
 
       try {
-        scrapeResult = await firecrawl.scrapeUrl(config.url, {
+        scrapeResult = await getFirecrawl().scrapeUrl(config.url, {
           formats: ["extract"],
           extract: {
             prompt: isCollectionPage
-              ? `Extract product cards from this collection page. For each product, return name, brief description when available, price as an integer in Tk, vendor name, product URL, image URL, category, foodType, packageSize, packageUnit, stock status, and whether the product is explicitly labeled organic. Default category is ${config.category || "chicken"} and default vendor is ${config.vendorName || "the source website"}.`
-              : `Extract the product name, description, price as an integer in Tk, vendor name, product URL, image URL, category, foodType, packageSize, packageUnit, stock status, and whether the product is explicitly labeled organic from this product page. Default category is ${config.category || "chicken"} and default vendor is ${config.vendorName || "the source website"}.`,
+              ? `Extract product cards from this collection page. For each product, return name, brief description when available, price as an integer in Tk, vendor name, product URL, image URL, category, foodType, packageSize, packageUnit, stock status, and whether the product is explicitly labeled organic. ${categoryPromptRule} Default vendor is ${config.vendorName || "the source website"}. ${packagePromptRule}`
+              : `Extract the product name, description, price as an integer in Tk, vendor name, product URL, image URL, category, foodType, packageSize, packageUnit, stock status, and whether the product is explicitly labeled organic from this product page. ${categoryPromptRule} Default vendor is ${config.vendorName || "the source website"}. ${packagePromptRule}`,
             schema: isCollectionPage ? productCollectionExtractSchema : productExtractSchema,
           }
         });

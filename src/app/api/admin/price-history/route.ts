@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { withAdmin } from "@/lib/admin-auth";
 import { priceHistory, products } from "@/db/schema";
 import { db } from "@/lib/db";
 import { desc, eq } from "drizzle-orm";
@@ -9,7 +10,7 @@ function nullableDate(value: unknown) {
   return Number.isNaN(date.getTime()) ? new Date() : date;
 }
 
-export async function GET(req: Request) {
+export const GET = withAdmin(async (req) => {
   try {
     const { searchParams } = new URL(req.url);
     const productId = searchParams.get("productId");
@@ -29,9 +30,9 @@ export async function GET(req: Request) {
     console.error("Error fetching admin price history:", error);
     return NextResponse.json({ error: "Failed to fetch price history" }, { status: 500 });
   }
-}
+});
 
-export async function POST(req: Request) {
+export const POST = withAdmin(async (req) => {
   try {
     const { productId, price, recordedAt } = await req.json();
 
@@ -63,9 +64,9 @@ export async function POST(req: Request) {
     console.error("Error creating price history row:", error);
     return NextResponse.json({ error: "Failed to create price history row" }, { status: 500 });
   }
-}
+});
 
-export async function PATCH(req: Request) {
+export const PATCH = withAdmin(async (req) => {
   try {
     const { id, price, recordedAt } = await req.json();
 
@@ -97,9 +98,9 @@ export async function PATCH(req: Request) {
     console.error("Error updating price history row:", error);
     return NextResponse.json({ error: "Failed to update price history row" }, { status: 500 });
   }
-}
+});
 
-export async function DELETE(req: Request) {
+export const DELETE = withAdmin(async (req) => {
   try {
     const { id } = await req.json();
     if (!id) {
@@ -112,4 +113,4 @@ export async function DELETE(req: Request) {
     console.error("Error deleting price history row:", error);
     return NextResponse.json({ error: "Failed to delete price history row" }, { status: 500 });
   }
-}
+});

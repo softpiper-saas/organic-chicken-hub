@@ -126,6 +126,7 @@ export default function ProductsPage() {
     setSaving(true);
     await fetch("/api/admin/products", {
       method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(productPayload(newProduct)),
     });
     setNewProduct(emptyProductDraft);
@@ -145,6 +146,7 @@ export default function ProductsPage() {
     setSaving(true);
     await fetch("/api/admin/products", {
       method: "PATCH",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: editProduct.id, ...productPayload(editDraft) }),
     });
     setEditProduct(null);
@@ -158,6 +160,7 @@ export default function ProductsPage() {
     setSaving(true);
     await fetch("/api/admin/products", {
       method: "DELETE",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: deleteProduct.id }),
     });
     setDeleteProduct(null);
@@ -170,6 +173,7 @@ export default function ProductsPage() {
     try {
       const res = await fetch("/api/scrape", {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ productId: product.id }),
       });
       const data = await res.json();

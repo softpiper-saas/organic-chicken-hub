@@ -109,6 +109,7 @@ export default function SourcesPage() {
     setSaving(true);
     await fetch("/api/admin/config", {
       method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(createDraft),
     });
     setCreateDraft(emptySourceDraft);
@@ -134,6 +135,7 @@ export default function SourcesPage() {
     setSaving(true);
     await fetch("/api/admin/config", {
       method: "PATCH",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: editSource.id, ...editDraft }),
     });
     setEditSource(null);
@@ -147,6 +149,7 @@ export default function SourcesPage() {
     setSaving(true);
     await fetch("/api/admin/config", {
       method: "DELETE",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: deleteSource.id }),
     });
     setDeleteSource(null);
@@ -157,7 +160,10 @@ export default function SourcesPage() {
   const triggerScrape = async () => {
     setScraping(true);
     try {
-      const res = await fetch("/api/scrape", { method: "POST" });
+      const res = await fetch("/api/scrape", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
       const data = await res.json();
       alert(`Scrape completed. Processed ${data.data.length} items.`);
       fetchConfigs();
@@ -173,6 +179,7 @@ export default function SourcesPage() {
     try {
       const res = await fetch("/api/scrape", {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ sourceId: config.id }),
       });
       const data = await res.json();

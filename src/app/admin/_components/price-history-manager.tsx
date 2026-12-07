@@ -93,6 +93,7 @@ export function PriceHistoryManager({ initialProductId }: { initialProductId: st
     setSaving(true);
     await fetch("/api/admin/price-history", {
       method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         productId: selectedProductId,
         price: Number(createDraft.price),
@@ -119,6 +120,7 @@ export function PriceHistoryManager({ initialProductId }: { initialProductId: st
     setSaving(true);
     await fetch("/api/admin/price-history", {
       method: "PATCH",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         id: editRow.id,
         price: Number(editDraft.price),
@@ -136,6 +138,7 @@ export function PriceHistoryManager({ initialProductId }: { initialProductId: st
     setSaving(true);
     await fetch("/api/admin/price-history", {
       method: "DELETE",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: deleteRow.id }),
     });
     setDeleteRow(null);

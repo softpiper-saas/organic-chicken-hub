@@ -48,15 +48,10 @@ async function main() {
   await sql`
     UPDATE products
     SET
-      category = COALESCE(category, 'chicken'),
-      food_type = COALESCE(food_type, 'chicken'),
-      normalized_price_per_kg = COALESCE(normalized_price_per_kg, price),
       in_stock = COALESCE(in_stock, true),
       nutrition_verified = true
-    WHERE category IS NULL
-      OR food_type IS NULL
-      OR normalized_price_per_kg IS NULL
-      OR nutrition_verified = false
+    WHERE nutrition_verified = false
+      OR in_stock IS NULL
   `;
 
   await sql`
