@@ -60,6 +60,7 @@ export default function CategoriesPage() {
     setSaving(true);
     await fetch("/api/admin/categories", {
       method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(createDraft),
     });
     setCreateDraft(emptyCategoryDraft);
@@ -83,6 +84,7 @@ export default function CategoriesPage() {
     setSaving(true);
     await fetch("/api/admin/categories", {
       method: "PATCH",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: editCategory.id, ...editDraft }),
     });
     setEditCategory(null);
@@ -96,6 +98,7 @@ export default function CategoriesPage() {
     setSaving(true);
     await fetch("/api/admin/categories", {
       method: "DELETE",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: deleteCategory.id }),
     });
     setDeleteCategory(null);

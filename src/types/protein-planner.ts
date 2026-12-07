@@ -57,6 +57,8 @@ export type NutritionProfile = {
   caloriesPerUnit?: number;
   proteinPerServing?: number;
   caloriesPerServing?: number;
+  /** As-bought weight of one serving, used to price it from a per-kg price. */
+  gramsPerServing?: number;
   maxDailyQuantity: number;
   minQuantity: number;
   stepSize: number;

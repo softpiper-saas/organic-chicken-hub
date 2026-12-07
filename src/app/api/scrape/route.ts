@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
+import { withAdmin } from "@/lib/admin-auth";
 import { scrapeProducts } from "@/lib/scraper";
 
-export async function POST(req: Request) {
+export const POST = withAdmin(async (req) => {
   try {
     let body: { sourceId?: string; productId?: string } = {};
 
@@ -32,4 +33,4 @@ export async function POST(req: Request) {
     console.error("Scraping failed:", error);
     return NextResponse.json({ error: "Scraping failed" }, { status: 500 });
   }
-}
+});

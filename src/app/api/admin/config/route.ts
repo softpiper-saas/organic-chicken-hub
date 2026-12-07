@@ -1,18 +1,19 @@
 import { NextResponse } from "next/server";
+import { withAdmin } from "@/lib/admin-auth";
 import { db } from "@/lib/db";
 import { scrapingConfigs } from "@/db/schema";
 import { eq } from "drizzle-orm";
 
-export async function GET() {
+export const GET = withAdmin(async () => {
   try {
     const configs = await db.select().from(scrapingConfigs);
     return NextResponse.json(configs);
   } catch {
     return NextResponse.json({ error: "Failed to fetch configs" }, { status: 500 });
   }
-}
+});
 
-export async function POST(req: Request) {
+export const POST = withAdmin(async (req) => {
   try {
     const { url, vendorName, category, sourceType } = await req.json();
     if (!url) return NextResponse.json({ error: "URL is required" }, { status: 400 });
@@ -27,9 +28,9 @@ export async function POST(req: Request) {
   } catch {
     return NextResponse.json({ error: "Failed to add URL" }, { status: 500 });
   }
-}
+});
 
-export async function PATCH(req: Request) {
+export const PATCH = withAdmin(async (req) => {
   try {
     const { id, url, vendorName, category, sourceType, isActive } = await req.json();
     if (!id) return NextResponse.json({ error: "ID is required" }, { status: 400 });
@@ -59,9 +60,9 @@ export async function PATCH(req: Request) {
   } catch {
     return NextResponse.json({ error: "Failed to update URL" }, { status: 500 });
   }
-}
+});
 
-export async function DELETE(req: Request) {
+export const DELETE = withAdmin(async (req) => {
     try {
         const { id } = await req.json();
         if (!id) return NextResponse.json({ error: "ID is required" }, { status: 400 });
@@ -71,4 +72,4 @@ export async function DELETE(req: Request) {
     } catch {
         return NextResponse.json({ error: "Failed to delete URL" }, { status: 500 });
     }
-}
+});

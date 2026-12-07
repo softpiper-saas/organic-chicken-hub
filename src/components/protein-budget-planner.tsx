@@ -39,8 +39,13 @@ import {
   ProteinPlannerInput,
 } from "@/types/protein-planner";
 
-function equalStringLists(first: readonly string[], second: readonly string[]) {
-  return first.length === second.length && first.every((item, index) => item === second[index]);
+function foodCategoriesInStock(products: PlannerProduct[]) {
+  const categories = products
+    .filter((product) => product.inStock !== false)
+    .map(inferCategoryFromProduct)
+    .filter((category): category is FoodCategory => Boolean(category));
+
+  return Array.from(new Set(categories));
 }
 
 type ProteinBudgetPlannerProps = {
@@ -55,23 +60,22 @@ export function ProteinBudgetPlanner({
   const [input, setInput] = useState<ProteinPlannerInput>(initialInput);
   const [products, setProducts] = useState<PlannerProduct[]>([]);
   const [productsLoaded, setProductsLoaded] = useState(false);
-  const [urlSyncReady, setUrlSyncReady] = useState(false);
 
-  const availableFoodCategories = useMemo(() => {
-    const categories = products
-      .filter((product) => product.inStock !== false)
-      .map(inferCategoryFromProduct)
-      .filter((category): category is FoodCategory => Boolean(category));
-
-    return Array.from(new Set(categories));
-  }, [products]);
+  const availableFoodCategories = useMemo(() => foodCategoriesInStock(products), [products]);
 
   useEffect(() => {
     async function fetchProducts() {
       try {
         const res = await fetch("/api/products");
         if (res.ok) {
-          setProducts(await res.json());
+          const loadedProducts: PlannerProduct[] = await res.json();
+          setProducts(loadedProducts);
+          if (!urlProvidedPreferences) {
+            setInput((current) => ({
+              ...current,
+              preferredCategories: foodCategoriesInStock(loadedProducts),
+            }));
+          }
         }
       } catch (error) {
         console.error("Failed to fetch products", error);
@@ -81,14 +85,10 @@ export function ProteinBudgetPlanner({
     }
 
     fetchProducts();
-  }, []);
+  }, [urlProvidedPreferences]);
 
   useEffect(() => {
-    setUrlSyncReady(true);
-  }, []);
-
-  useEffect(() => {
-    if (!urlSyncReady || (!urlProvidedPreferences && !productsLoaded)) return;
+    if (!productsLoaded) return;
 
     const url = new URL(window.location.href);
     const params = serializePlannerInputToUrl(input);
@@ -98,19 +98,7 @@ export function ProteinBudgetPlanner({
 
     url.search = nextSearch;
     window.history.replaceState(null, "", url);
-  }, [input, productsLoaded, urlProvidedPreferences, urlSyncReady]);
-
-  useEffect(() => {
-    if (urlProvidedPreferences || !productsLoaded) return;
-
-    setInput((current) => {
-      if (equalStringLists(current.preferredCategories, availableFoodCategories)) {
-        return current;
-      }
-
-      return { ...current, preferredCategories: availableFoodCategories };
-    });
-  }, [availableFoodCategories, productsLoaded, urlProvidedPreferences]);
+  }, [input, productsLoaded]);
 
   const result = useMemo(() => generateProteinPlan(input, products), [input, products]);
 
@@ -302,6 +290,7 @@ export function ProteinBudgetPlanner({
 
         <div className="rounded-lg border bg-white p-3 text-sm text-muted-foreground">
           Product prices are pulled only from active products currently saved in the database.
+          Meat and fish amounts are raw, as-bought weights, and their protein is an estimate that allows for bone and waste.
           {productsLoaded && products.length > 0 && (
             <span className="block pt-2 text-foreground">
               Loaded {products.length} active scraped product{products.length === 1 ? "" : "s"} across {availableFoodCategories.length} categor{availableFoodCategories.length === 1 ? "y" : "ies"}.

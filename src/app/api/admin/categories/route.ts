@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { withAdmin } from "@/lib/admin-auth";
 import { productCategories, products } from "@/db/schema";
 import { db } from "@/lib/db";
 import { eq } from "drizzle-orm";
@@ -11,7 +12,7 @@ function slugify(value: string) {
     .replace(/(^-|-$)+/g, "");
 }
 
-export async function GET() {
+export const GET = withAdmin(async () => {
   try {
     const categories = await db.select().from(productCategories);
     return NextResponse.json(categories);
@@ -19,9 +20,9 @@ export async function GET() {
     console.error("Error fetching admin categories:", error);
     return NextResponse.json({ error: "Failed to fetch categories" }, { status: 500 });
   }
-}
+});
 
-export async function POST(req: Request) {
+export const POST = withAdmin(async (req) => {
   try {
     const { name, slug, description } = await req.json();
     if (!name) {
@@ -47,9 +48,9 @@ export async function POST(req: Request) {
     console.error("Error creating category:", error);
     return NextResponse.json({ error: "Failed to create category" }, { status: 500 });
   }
-}
+});
 
-export async function PATCH(req: Request) {
+export const PATCH = withAdmin(async (req) => {
   try {
     const { id, name, slug, description } = await req.json();
     if (!id) {
@@ -88,9 +89,9 @@ export async function PATCH(req: Request) {
     console.error("Error updating category:", error);
     return NextResponse.json({ error: "Failed to update category" }, { status: 500 });
   }
-}
+});
 
-export async function DELETE(req: Request) {
+export const DELETE = withAdmin(async (req) => {
   try {
     const { id } = await req.json();
     if (!id) {
@@ -117,4 +118,4 @@ export async function DELETE(req: Request) {
     console.error("Error deleting category:", error);
     return NextResponse.json({ error: "Failed to delete category" }, { status: 500 });
   }
-}
+});
