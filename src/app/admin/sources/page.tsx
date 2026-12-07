@@ -157,21 +157,32 @@ export default function SourcesPage() {
     fetchConfigs();
   };
 
+  // One request per source, so a long run cannot hit the host's function time limit.
   const triggerScrape = async () => {
     setScraping(true);
-    try {
-      const res = await fetch("/api/scrape", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-      });
-      const data = await res.json();
-      alert(`Scrape completed. Processed ${data.data.length} items.`);
-      fetchConfigs();
-    } catch {
-      alert("Scrape failed");
-    } finally {
-      setScraping(false);
+    let processed = 0;
+    const failed: string[] = [];
+
+    for (const config of configs.filter((item) => item.isActive)) {
+      try {
+        const res = await fetch("/api/scrape", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sourceId: config.id }),
+        });
+        if (!res.ok) throw new Error(`Status ${res.status}`);
+        processed += (await res.json()).data.length;
+      } catch {
+        failed.push(config.vendorName || config.url);
+      }
     }
+
+    setScraping(false);
+    fetchConfigs();
+    alert(
+      `Scrape finished. Processed ${processed} items.` +
+        (failed.length > 0 ? ` Failed: ${failed.join(", ")}.` : "")
+    );
   };
 
   const triggerSourceScrape = async (config: Config) => {

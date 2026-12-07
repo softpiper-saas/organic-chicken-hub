@@ -23,7 +23,10 @@ export function getBlogPosts(): BlogPost[] {
     // Remove "1: ", "2: " etc if present in the title line from the split
     const title = titleLine.replace(/^\d+:\s*/, '').trim();
     
-    const content = lines.slice(1).join('\n').trim();
+    const body = lines.slice(1).join('\n').trim();
+    const date = body.match(/^Date:\s*(\d{4}-\d{2}-\d{2})/)?.[1];
+    if (!date) throw new Error(`Blog post "${title}" needs a "Date: YYYY-MM-DD" line`);
+    const content = body.replace(/^Date:.*\n/, '').trim();
     
     // Generate a simple slug from title
     const slug = title
@@ -32,10 +35,8 @@ export function getBlogPosts(): BlogPost[] {
       .replace(/(^-|-$)+/g, '');
 
     // Create an excerpt (first ~150 chars)
-    const excerpt = content.replace(/[#*]/g, '').substring(0, 150).trim() + '...';
+    const excerpt = content.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[#*]/g, '').substring(0, 150).trim() + '...';
 
-    // Mock date and read time for now since they aren't in the source
-    const date = new Date().toISOString().split('T')[0]; // Current date
     const readTime = Math.ceil(content.split(/\s+/).length / 200) + ' min read';
 
     // Assign images based on index or content

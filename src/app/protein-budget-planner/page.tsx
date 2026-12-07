@@ -5,6 +5,7 @@ export const metadata = {
   title: "Protein Budget Planner Bangladesh",
   description:
     "Calculate your daily protein target and build a budget-aware food plan with chicken, fish, eggs, dal, nuts, seeds, and dairy in Bangladesh.",
+  alternates: { canonical: "/protein-budget-planner" },
 };
 
 type ProteinBudgetPlannerPageProps = {

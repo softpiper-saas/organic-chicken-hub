@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { withAdmin } from "@/lib/admin-auth";
 import { db } from "@/lib/db";
-import { scrapingConfigs } from "@/db/schema";
+import { products, scrapingConfigs } from "@/db/schema";
 import { eq } from "drizzle-orm";
 
 export const GET = withAdmin(async () => {
@@ -67,6 +67,7 @@ export const DELETE = withAdmin(async (req) => {
         const { id } = await req.json();
         if (!id) return NextResponse.json({ error: "ID is required" }, { status: 400 });
 
+        await db.update(products).set({ sourceConfigId: null }).where(eq(products.sourceConfigId, id));
         await db.delete(scrapingConfigs).where(eq(scrapingConfigs.id, id));
         return NextResponse.json({ success: true });
     } catch {

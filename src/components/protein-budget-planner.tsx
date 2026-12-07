@@ -273,7 +273,7 @@ export function ProteinBudgetPlanner({
                 <div>
                   <p className="font-medium">Organic-only filter</p>
                   <p className="text-sm text-muted-foreground">
-                    Only include products clearly marked as organic.
+                    Only include products the vendor describes as organic. We do not verify this.
                   </p>
                 </div>
                 <Button
@@ -291,6 +291,7 @@ export function ProteinBudgetPlanner({
         <div className="rounded-lg border bg-white p-3 text-sm text-muted-foreground">
           Product prices are pulled only from active products currently saved in the database.
           Meat and fish amounts are raw, as-bought weights, and their protein is an estimate that allows for bone and waste.
+          This planner gives general estimates, not medical advice.
           {productsLoaded && products.length > 0 && (
             <span className="block pt-2 text-foreground">
               Loaded {products.length} active scraped product{products.length === 1 ? "" : "s"} across {availableFoodCategories.length} categor{availableFoodCategories.length === 1 ? "y" : "ies"}.

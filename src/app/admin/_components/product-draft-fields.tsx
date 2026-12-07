@@ -27,7 +27,7 @@ export function ProductDraftFields({
       <Input placeholder="Unit, e.g. kg/g/pc" value={draft.packageUnit} onChange={(event) => onChange({ packageUnit: event.target.value })} />
       <Input type="number" placeholder="Normalized Tk/kg" value={draft.normalizedPricePerKg} onChange={(event) => onChange({ normalizedPricePerKg: event.target.value })} />
       <Input type="number" placeholder="Normalized Tk/pc" value={draft.normalizedPricePerUnit} onChange={(event) => onChange({ normalizedPricePerUnit: event.target.value })} />
-      <BooleanToggle label="Organic" checked={draft.isOrganic} onChange={(value) => onChange({ isOrganic: value })} />
+      <BooleanToggle label="Vendor claims organic" checked={draft.isOrganic} onChange={(value) => onChange({ isOrganic: value })} />
       <BooleanToggle label="In stock" checked={draft.inStock} onChange={(value) => onChange({ inStock: value })} />
       <BooleanToggle label="Nutrition verified" checked={draft.nutritionVerified} onChange={(value) => onChange({ nutritionVerified: value })} />
     </div>
