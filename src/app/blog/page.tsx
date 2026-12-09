@@ -1,20 +1,15 @@
 import { getBlogPosts } from '@/lib/blogs';
 import { BlogCard } from '@/components/blog-card';
 
+const title = 'Chicken Buying and Food Safety Guides';
+const description = 'Practical guides to comparing chicken prices, checking organic claims, and handling chicken safely in Bangladesh.';
+
 export const metadata = {
-  title: 'Organic Chicken Blog | Health & Tips',
-  description: 'Read the latest insights on organic chicken, health benefits, and farming practices in Bangladesh.',
-  openGraph: {
-    title: 'Organic Chicken Blog | Health & Tips',
-    description: 'Read the latest insights on organic chicken, health benefits, and farming practices in Bangladesh.',
-    url: 'https://organic-chicken-aggregator.vercel.app/blog',
-    type: 'website',
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'Organic Chicken Blog | Health & Tips',
-    description: 'Read the latest insights on organic chicken, health benefits, and farming practices in Bangladesh.',
-  },
+  title,
+  description,
+  alternates: { canonical: '/blog' },
+  openGraph: { title, description, url: '/blog', type: 'website', images: ['/opengraph-image'] },
+  twitter: { card: 'summary_large_image', title, description },
 };
 
 export default function BlogPage() {
@@ -27,7 +22,7 @@ export default function BlogPage() {
           Our Blog
         </h1>
         <p className="text-xl text-muted-foreground max-w-[700px]">
-          Discover the benefits of organic chicken, healthy recipes, and insights into sustainable farming in Bangladesh.
+          Guides to comparing prices, checking organic claims, and handling chicken safely.
         </p>
       </div>
 

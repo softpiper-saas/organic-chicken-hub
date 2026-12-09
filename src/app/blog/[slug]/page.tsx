@@ -1,9 +1,10 @@
 import { getBlogPost, getBlogPosts } from '@/lib/blogs';
+import { siteUrl } from '@/lib/site';
 import ReactMarkdown from 'react-markdown';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, CalendarDays, Clock, Share2 } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Clock } from 'lucide-react';
 import { notFound } from 'next/navigation';
 
 interface BlogPostPageProps {
@@ -28,8 +29,9 @@ export async function generateMetadata({ params }: BlogPostPageProps) {
   }
 
   return {
-    title: `${post.title} | Organic Chicken Blog`,
+    title: post.title,
     description: post.excerpt,
+    alternates: { canonical: `/blog/${post.slug}` },
     openGraph: {
       title: post.title,
       description: post.excerpt,
@@ -66,7 +68,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
     '@context': 'https://schema.org',
     '@type': 'BlogPosting',
     headline: post.title,
-    image: post.image,
+    image: `${siteUrl}${post.image}`,
     datePublished: post.date,
     dateModified: post.date,
     author: {
@@ -129,13 +131,10 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
                 <p className="text-sm text-muted-foreground">Softpiper Team</p>
               </div>
            </div>
-           <Button variant="outline" size="sm">
-             <Share2 className="mr-2 h-4 w-4" /> Share
-           </Button>
         </div>
       </div>
 
-      <div className="prose prose-lg dark:prose-invert max-w-none prose-headings:font-bold prose-a:text-primary prose-img:rounded-xl prose-strong:text-foreground">
+      <div className="prose prose-lg dark:prose-invert max-w-none [&_p]:mb-4 [&_ul]:mb-4 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-6 [&_a]:underline prose-headings:font-bold prose-a:text-primary prose-img:rounded-xl prose-strong:text-foreground">
         <ReactMarkdown>{post.content}</ReactMarkdown>
       </div>
       

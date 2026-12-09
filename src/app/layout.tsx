@@ -2,6 +2,11 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Navbar } from "@/components/navbar";
+import { siteName, siteUrl } from "@/lib/site";
+
+const title = "Organic Foods Hub BD | Compare Food Prices in Bangladesh";
+const description =
+  "Compare chicken, egg, fish, dal, and other protein food prices from online sellers in Bangladesh, and plan your protein budget.";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -14,13 +19,13 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://organicfoodshubbd.com'),
+  metadataBase: new URL(siteUrl),
   title: {
-    default: "Organic Foods Hub BD | Pure Nature, Delivered",
-    template: "%s | Organic Foods Hub BD",
+    default: title,
+    template: `%s | ${siteName}`,
   },
-  description: "Your trusted source for organic chicken, honey, ghee, nuts, and more in Bangladesh. Eat healthy, live healthy with Organic Foods Hub BD.",
-  keywords: ["organic chicken", "organic honey", "ghee bd", "nuts bd", "healthy food", "organic farming bangladesh", "organic foods hub"],
+  description,
+  keywords: ["organic chicken price bangladesh", "chicken price dhaka", "protein budget planner", "egg price bangladesh", "organic foods hub"],
   authors: [{ name: "Organic Foods Hub Team" }],
   creator: "Organic Foods Hub BD",
   publisher: "Organic Foods Hub BD",
@@ -38,16 +43,14 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    url: 'https://organicfoodshubbd.com',
-    title: "Organic Foods Hub BD | Pure Nature, Delivered",
-    description: "Your trusted source for organic chicken, honey, ghee, nuts, and more in Bangladesh.",
-    siteName: "Organic Foods Hub BD",
+    title,
+    description,
+    siteName,
   },
   twitter: {
     card: 'summary_large_image',
-    title: "Organic Foods Hub BD | Pure Nature, Delivered",
-    description: "Your trusted source for organic chicken, honey, ghee, nuts, and more in Bangladesh.",
-    creator: "@organicfoodshubbd",
+    title,
+    description,
   },
 };
 

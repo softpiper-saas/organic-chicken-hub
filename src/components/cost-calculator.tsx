@@ -173,7 +173,7 @@ export function CostCalculator() {
             Extra cost to switch to Organic: <span className="font-bold text-red-500">{extraCost.toFixed(0)} Tk/month</span>
           </p>
           <p className="text-sm text-muted-foreground mt-2">
-            Is your health worth less than {(extraCost / 30).toFixed(0)} Tk per day?
+            That is about {(extraCost / 30).toFixed(0)} Tk per day.
           </p>
         </div>
       </CardContent>

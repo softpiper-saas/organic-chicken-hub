@@ -2,7 +2,7 @@ import { ImageResponse } from 'next/og';
 
 export const runtime = 'edge';
 
-export const alt = 'Organic Chicken Aggregator';
+export const alt = 'Organic Foods Hub BD: compare food prices in Bangladesh';
 export const size = {
   width: 1200,
   height: 630,
@@ -31,11 +31,11 @@ export default async function Image() {
         }}
       >
         <div style={{ fontSize: 60, marginBottom: 20, color: '#15803d' }}>
-          Eat Healthy, Live Healthy
+          Compare food prices in Bangladesh
         </div>
-        <div>Organic Chicken</div>
+        <div>Organic Foods</div>
         <div style={{ fontSize: 40, marginTop: 20, color: '#15803d', fontWeight: 600 }}>
-          Aggregator
+          Hub BD
         </div>
       </div>
     ),

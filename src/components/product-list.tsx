@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import Image from "next/image";
+import { ProductImage } from "@/components/product-image";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -39,6 +39,7 @@ type Product = {
   url: string;
   isOrganic: boolean;
   inStock: boolean | null;
+  lastScrapedAt: string | null;
 };
 
 type ProductCategory = {
@@ -102,7 +103,7 @@ export function ProductList() {
   const bestValueProductIds = bestValueIds(products.filter((product) => product.isOrganic));
 
   if (loading) {
-    return <div className="text-center py-10">Loading organic goodness...</div>;
+    return <div className="text-center py-10">Loading products...</div>;
   }
 
   if (products.length === 0) {
@@ -174,15 +175,10 @@ export function ProductList() {
           {sortedProducts.map((product) => (
             <Card key={product.id} className={`overflow-hidden hover:shadow-lg transition-shadow flex flex-col ${bestValueProductIds.has(product.id) ? 'ring-2 ring-primary' : ''}`}>
               <div className="relative h-48 w-full shrink-0">
-                <Image
-                  src={product.imageUrl || "https://placehold.co/600x400?text=No+Image"}
-                  alt={product.name}
-                  fill
-                  className="object-cover"
-                />
+                <ProductImage src={product.imageUrl} alt={product.name} />
                 <div className="absolute top-2 right-2 flex flex-col gap-2 items-end">
                     {product.isOrganic && (
-                    <Badge className="bg-green-600 hover:bg-green-700">Organic</Badge>
+                    <Badge className="bg-green-600 hover:bg-green-700">Vendor claims organic</Badge>
                     )}
                     {product.category && (
                         <Badge variant="secondary">{categoryLabel(product.category)}</Badge>
@@ -203,6 +199,7 @@ export function ProductList() {
               <CardContent className="flex-grow">
                 <p className="text-2xl font-bold text-primary">{packagePriceLabel(product)}</p>
                 <p className="mb-2 text-sm text-muted-foreground">{comparisonPriceLabel(product)}</p>
+                <PriceCheckedDate value={product.lastScrapedAt} />
                 {product.description && (
                   <p className="text-sm text-muted-foreground line-clamp-3">{product.description}</p>
                 )}
@@ -235,18 +232,13 @@ export function ProductList() {
                 <TableRow key={product.id} className={bestValueProductIds.has(product.id) ? "bg-muted/50" : ""}>
                   <TableCell>
                     <div className="relative h-16 w-16 rounded overflow-hidden">
-                        <Image
-                        src={product.imageUrl || "https://placehold.co/600x400?text=No+Image"}
-                        alt={product.name}
-                        fill
-                        className="object-cover"
-                        />
+                        <ProductImage src={product.imageUrl} alt={product.name} />
                     </div>
                   </TableCell>
                   <TableCell>
                     <div className="font-medium">{product.name}</div>
                     {product.category && <Badge variant="secondary" className="mr-2 mt-1">{categoryLabel(product.category)}</Badge>}
-                    {product.isOrganic && <Badge variant="outline" className="text-green-600 border-green-600 mt-1">Organic</Badge>}
+                    {product.isOrganic && <Badge variant="outline" className="text-green-600 border-green-600 mt-1">Vendor claims organic</Badge>}
                     {bestValueProductIds.has(product.id) && <Badge variant="secondary" className="ml-2 bg-yellow-100 text-yellow-800 hover:bg-yellow-200">Best Value</Badge>}
                     {product.description && <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{product.description}</p>}
                   </TableCell>
@@ -254,6 +246,7 @@ export function ProductList() {
                   <TableCell>
                     <p className="font-bold text-lg">{packagePriceLabel(product)}</p>
                     <p className="text-xs text-muted-foreground">{comparisonPriceLabel(product)}</p>
+                    <PriceCheckedDate value={product.lastScrapedAt} />
                   </TableCell>
                   <TableCell className="text-right">
                     <Button size="sm" asChild>
@@ -267,6 +260,24 @@ export function ProductList() {
         </div>
       )}
     </div>
+  );
+}
+
+const STALE_PRICE_DAYS = 14;
+
+function PriceCheckedDate({ value }: { value: string | null }) {
+  // Read once per mount so rendering stays pure.
+  const [now] = useState(() => Date.now());
+  if (!value) return null;
+
+  const checkedAt = new Date(value);
+  const isStale = now - checkedAt.getTime() > STALE_PRICE_DAYS * 24 * 60 * 60 * 1000;
+  const label = checkedAt.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+  return (
+    <p className={isStale ? "mb-2 text-xs text-amber-700" : "mb-2 text-xs text-muted-foreground"}>
+      Checked {label}{isStale && " (may be outdated)"}
+    </p>
   );
 }
 

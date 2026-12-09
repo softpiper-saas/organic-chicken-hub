@@ -1,15 +1,22 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { withAdmin } from "@/lib/admin-auth";
-import { scrapeProducts } from "@/lib/scraper";
+import { scrapeNextScheduledSource, scrapeProducts } from "@/lib/scraper";
 
 export const POST = withAdmin(async (req) => {
   try {
-    let body: { sourceId?: string; productId?: string } = {};
+    let body: { sourceId?: string; productId?: string; scheduled?: boolean } = {};
 
     try {
       body = await req.json();
     } catch {
       body = {};
+    }
+
+    if (body.scheduled) {
+      after(() =>
+        scrapeNextScheduledSource().catch((error) => console.error("Scheduled scrape failed:", error))
+      );
+      return NextResponse.json({ success: true }, { status: 202 });
     }
 
     const results = await scrapeProducts({

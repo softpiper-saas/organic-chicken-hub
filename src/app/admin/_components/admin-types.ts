@@ -84,7 +84,7 @@ export const emptyProductDraft: ProductDraft = {
   normalizedPricePerKg: "",
   normalizedPricePerUnit: "",
   imageUrl: "",
-  isOrganic: true,
+  isOrganic: false,
   inStock: true,
   nutritionVerified: false,
 };

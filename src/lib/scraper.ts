@@ -64,25 +64,8 @@ function getFirecrawl() {
   return firecrawl;
 }
 
-const organicPositivePatterns = [
-  /\bcertified\s+organic\b/i,
-  /\borganic\b/i,
-  /\borganically\s+(raised|grown|fed|produced)\b/i,
-  /\bchemical[-\s]?free\b/i,
-  /অর্গানিক/u,
-  /জৈব/u,
-];
-
-const organicNegativePatterns = [
-  /\bbroiler\b/i,
-  /\bsafe\s+broiler\b/i,
-  /\bregular\b/i,
-  /\bconventional\b/i,
-  /\bfarm[-\s]?raised\b/i,
-  /\bsonali\b/i,
-  /ব্রয়লার/u,
-  /ব্রয়লার/u,
-];
+const organicClaimPattern = /\borganic(ally)?\b|অর্গানিক|জৈব/iu;
+const organicDenialPattern = /\b(non|not|isn't|without)[-\s]+(certified\s+)?organic/i;
 
 function decodeHtmlEntities(value: string) {
   const namedEntities: Record<string, string> = {
@@ -167,40 +150,14 @@ function extractPriceFromHtml(html: string) {
   return parsePriceValue(html.match(/"price"\s*:\s*"?([0-9][0-9,.]*)"?/i)?.[1]);
 }
 
-function productSearchText(
-  product: ExtractedProduct,
-  config: ScrapeTarget,
-  productUrl: string,
-  vendorName: string
-) {
-  return [
-    product.name,
-    product.description,
-    product.category,
-    product.foodType,
-    productUrl,
-    vendorName,
-    config.vendorName,
-    config.category,
-  ]
-    .filter(Boolean)
-    .join(" ");
-}
-
-function inferOrganicStatus(
-  product: ExtractedProduct,
-  config: ScrapeTarget,
-  productUrl: string,
-  vendorName: string
-) {
-  const searchText = productSearchText(product, config, productUrl, vendorName);
-  const hasPositiveSignal = organicPositivePatterns.some((pattern) => pattern.test(searchText));
-  const hasNegativeSignal = organicNegativePatterns.some((pattern) => pattern.test(searchText));
-
-  if (hasPositiveSignal) return true;
-  if (hasNegativeSignal) return false;
-
-  return product.isOrganic === true;
+/**
+ * Whether the vendor describes this product as organic. Only the product's own text
+ * counts: a shop called "Organic Store" does not make everything it sells organic.
+ */
+function vendorClaimsOrganic(product: ExtractedProduct) {
+  const text = `${product.name} ${product.description ?? ""}`;
+  if (organicDenialPattern.test(text)) return false;
+  return product.isOrganic === true || organicClaimPattern.test(text);
 }
 
 async function findOrCreateCategory(category: string) {
@@ -244,6 +201,7 @@ async function findOrCreateVendor(name: string, url: string, category: string | 
 async function scrapeProductPageFallback(config: ScrapeTarget): Promise<ExtractedProduct | null> {
   try {
     const response = await fetch(config.url, {
+      signal: AbortSignal.timeout(15000),
       headers: {
         accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "accept-language": "en-US,en;q=0.9,bn;q=0.8",
@@ -341,7 +299,8 @@ async function upsertProduct(data: ExtractedProduct, config: ScrapeTarget) {
   const vendorName = data.vendor || config.vendorName || new URL(config.url).hostname;
   const vendorRecord = await findOrCreateVendor(vendorName, productUrl, category);
   const profile = isFoodCategory(category) ? profileForCategory(category, data.name) : undefined;
-  const isOrganic = inferOrganicStatus(data, config, productUrl, vendorName);
+  // Set on first scrape only, so an admin's correction is not undone by later scrapes.
+  const isOrganic = existing[0]?.isOrganic ?? vendorClaimsOrganic(data);
   const normalizedPrices = normalizeScrapedPrice(data, category, existing[0]);
 
   if (existing.length > 0) {
@@ -521,4 +480,26 @@ export async function scrapeProducts(options: { sourceId?: string; productId?: s
   }
 
   return scrapeTargets(configs, true);
+}
+
+const SCHEDULE_HOURS = 6;
+const MIN_ROTATION_SLOTS = 12;
+
+/**
+ * Scrapes one active source per scheduled run, chosen by rotating through them.
+ * With 12 slots of 6 hours, each source runs at most once every 3 days, and a
+ * broken source cannot block the others. Extra slots do nothing.
+ */
+export async function scrapeNextScheduledSource(now = Date.now()) {
+  const configs = await db
+    .select()
+    .from(scrapingConfigs)
+    .where(eq(scrapingConfigs.isActive, true))
+    .orderBy(scrapingConfigs.createdAt, scrapingConfigs.id);
+
+  const run = Math.floor(now / (SCHEDULE_HOURS * 60 * 60 * 1000));
+  const config = configs[run % Math.max(configs.length, MIN_ROTATION_SLOTS)];
+  if (!config) return [];
+
+  return scrapeTargets([config], true);
 }
