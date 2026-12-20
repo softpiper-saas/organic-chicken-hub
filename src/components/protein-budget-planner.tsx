@@ -21,7 +21,12 @@ import {
   SelectTrigger,
 } from "@/components/ui/select";
 import { ProteinPlanResult } from "@/components/protein-plan-result";
-import { categoryLabel, formatTk, inferCategoryFromProduct } from "@/lib/nutrition";
+import {
+  allFoodCategories,
+  categoryLabel,
+  formatTk,
+  inferCategoryFromProduct,
+} from "@/lib/nutrition";
 import {
   defaultPlannerInput,
   serializePlannerInputToUrl,
@@ -70,11 +75,10 @@ export function ProteinBudgetPlanner({
         if (res.ok) {
           const loadedProducts: PlannerProduct[] = await res.json();
           setProducts(loadedProducts);
-          if (!urlProvidedPreferences) {
-            setInput((current) => ({
-              ...current,
-              preferredCategories: foodCategoriesInStock(loadedProducts),
-            }));
+          const inStock = foodCategoriesInStock(loadedProducts);
+          // With no live products, keep the default categories so estimated prices can fill the plan.
+          if (!urlProvidedPreferences && inStock.length > 0) {
+            setInput((current) => ({ ...current, preferredCategories: inStock }));
           }
         }
       } catch (error) {
@@ -240,6 +244,7 @@ export function ProteinBudgetPlanner({
 
             <PlanOverview
               result={result}
+              loading={!productsLoaded}
               activeMode={input.plannerMode}
               onModeChange={(mode) => updateInput("plannerMode", mode)}
               onResetExclusions={() => updateInput("excludedFoodTypes", [])}
@@ -249,8 +254,9 @@ export function ProteinBudgetPlanner({
             <section className="space-y-3">
               <SectionTitle title="Food preferences" />
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {availableFoodCategories.map((category) => {
+                {allFoodCategories.map((category) => {
                   const active = input.preferredCategories.includes(category);
+                  const estimated = productsLoaded && !availableFoodCategories.includes(category);
                   return (
                     <Button
                       key={category}
@@ -260,12 +266,13 @@ export function ProteinBudgetPlanner({
                       onClick={() => togglePreferredCategory(category)}
                     >
                       {categoryLabel(category)}
+                      {estimated && <span className="ml-1 text-[10px] opacity-70">(est.)</span>}
                     </Button>
                   );
                 })}
                 {productsLoaded && availableFoodCategories.length === 0 && (
                   <p className="col-span-full rounded-md border border-dashed p-3 text-sm text-muted-foreground">
-                    No in-stock scraped products are available yet.
+                    No in-stock scraped products are available yet, so plans use typical market prices.
                   </p>
                 )}
               </div>
@@ -289,7 +296,7 @@ export function ProteinBudgetPlanner({
         </Card>
 
         <div className="rounded-lg border bg-white p-3 text-sm text-muted-foreground">
-          Product prices are pulled only from active products currently saved in the database.
+          Prices come from active products saved in the database. Categories marked (est.) have no live product, so typical market prices are used.
           Meat and fish amounts are raw, as-bought weights, and their protein is an estimate that allows for bone and waste.
           This planner gives general estimates, not medical advice.
           {productsLoaded && products.length > 0 && (
@@ -302,6 +309,7 @@ export function ProteinBudgetPlanner({
 
       <ProteinPlanResult
         result={result}
+        loading={!productsLoaded}
         onRemoveFood={removeFoodType}
       />
     </div>
@@ -310,12 +318,14 @@ export function ProteinBudgetPlanner({
 
 function PlanOverview({
   result,
+  loading,
   activeMode,
   onModeChange,
   onResetExclusions,
   excludedCount,
 }: {
   result: ProteinPlanResultType;
+  loading: boolean;
   activeMode: PlannerMode;
   onModeChange: (mode: PlannerMode) => void;
   onResetExclusions: () => void;
@@ -324,6 +334,17 @@ function PlanOverview({
   const activeOption = result.planOptions.find((option) => option.mode === activeMode);
   const isUnderBudget = result.totalCostPerDay <= result.budgetPerDay;
   const targetMet = result.proteinGap <= 5;
+
+  if (loading) {
+    return (
+      <section className="space-y-2">
+        <SectionTitle title="Plan overview" />
+        <div role="status" className="rounded-lg border bg-white p-3 text-sm text-muted-foreground">
+          Loading current prices…
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="space-y-2">

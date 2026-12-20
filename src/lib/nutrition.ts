@@ -221,6 +221,16 @@ function candidateFromProduct(product: PlannerProduct): ProteinCandidate | null 
   };
 }
 
+/** Fallback candidates priced from typical market prices, for categories with no live product. */
+export function buildEstimatedCandidates(categories: FoodCategory[]) {
+  return nutritionProfiles
+    .filter((profile) => categories.includes(profile.category))
+    .map(candidateFromProfile)
+    .filter((candidate) => candidate.proteinPerBaseUnit > 0 && candidate.costPerBaseUnit > 0);
+}
+
+export const allFoodCategories = Object.keys(categoryKeywords) as FoodCategory[];
+
 export function buildProteinCandidates(products: PlannerProduct[]) {
   const productCandidates = products
     .map(candidateFromProduct)
