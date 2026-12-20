@@ -12,11 +12,13 @@ import { ProteinPlanResult as ProteinPlanResultType } from "@/types/protein-plan
 
 type ProteinPlanResultProps = {
   result: ProteinPlanResultType;
+  loading?: boolean;
   onRemoveFood: (foodType: string) => void;
 };
 
 export function ProteinPlanResult({
   result,
+  loading = false,
   onRemoveFood,
 }: ProteinPlanResultProps) {
   return (
@@ -28,12 +30,17 @@ export function ProteinPlanResult({
           </h2>
           <Badge variant="outline">{result.selectedItems.length}</Badge>
         </div>
-        {result.selectedItems.length === 0 && (
+        {loading && (
+          <div className="rounded-lg border border-dashed bg-white p-3 text-sm text-muted-foreground">
+            Loading products…
+          </div>
+        )}
+        {!loading && result.selectedItems.length === 0 && (
           <div className="rounded-lg border border-dashed bg-white p-3 text-sm text-muted-foreground">
             No products match the current budget and preferences.
           </div>
         )}
-        {result.selectedItems.map((item) => (
+        {!loading && result.selectedItems.map((item) => (
           <Card key={item.candidateId} className="rounded-lg shadow-sm">
             <CardContent className="p-2.5">
               <div className="flex items-start justify-between gap-2">

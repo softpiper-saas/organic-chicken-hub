@@ -1,4 +1,5 @@
 import {
+  buildEstimatedCandidates,
   buildProteinCandidates,
   calculateBmr,
   calculateProteinTarget,
@@ -97,6 +98,7 @@ function allocateCandidate(
   remainingBudget: number,
   targetProtein: number,
   alreadyAllocatedQuantity: number,
+  categoryProteinLeft: number,
   strictShareCap: boolean,
   mode: PlannerMode
 ) {
@@ -104,7 +106,11 @@ function allocateCandidate(
   if (availableQuantity < candidate.minQuantity) return null;
 
   const shareCap = strictShareCap ? shareCapForMode(candidate.category, mode) : 1;
-  const maxProteinFromCandidate = Math.min(remainingProtein, targetProtein * shareCap);
+  const maxProteinFromCandidate = Math.min(
+    remainingProtein,
+    targetProtein * shareCap,
+    categoryProteinLeft
+  );
 
   const quantityByProtein = maxProteinFromCandidate / candidate.proteinPerBaseUnit;
   const quantityByBudget = remainingBudget / candidate.costPerBaseUnit;
@@ -160,16 +166,26 @@ function buildWarnings(
   targetProteinGrams: number,
   budgetPerDay: number,
   proteinGap: number,
-  mode: PlannerMode
+  mode: PlannerMode,
+  hasPreferredCategories: boolean
 ) {
   const warnings: string[] = [];
   const totalCost = items.reduce((sum, item) => sum + item.cost, 0);
   const categories = new Set(items.map((item) => item.category));
 
-  if (items.length === 0) {
+  if (!hasPreferredCategories) {
+    warnings.push("Select at least one food category to build a plan.");
+  } else if (items.length === 0) {
     warnings.push("No plan could be generated from the selected foods and budget.");
   } else if (proteinGap > 5) {
     warnings.push(`The plan is ${Math.round(proteinGap)}g short of the target. Increase budget or allow more food categories.`);
+  }
+
+  const estimated = items.filter((item) => item.source === "estimated_market");
+  if (estimated.length > 0) {
+    warnings.push(
+      `No live product was found for ${[...new Set(estimated.map((item) => item.name))].join(", ")}, so typical market prices were used. Check real prices before buying.`
+    );
   }
 
   if (budgetPerDay < 80) {
@@ -207,14 +223,34 @@ function generateOption(
     .filter((candidate) => !optionInput.excludedCategories.includes(candidate.category))
     .filter((candidate) => !optionInput.excludedFoodTypes.includes(candidate.foodType));
 
-  candidates =
-    optionInput.preferredCategories.length > 0
-      ? candidates.filter((candidate) => optionInput.preferredCategories.includes(candidate.category))
-      : [];
+  candidates = candidates.filter((candidate) =>
+    optionInput.preferredCategories.includes(candidate.category)
+  );
 
   if (optionInput.organicOnly) {
+    // Estimated prices are not organic products, so they never fill an organic-only plan.
     candidates = candidates.filter((candidate) => candidate.isOrganic);
+  } else {
+    const covered = new Set(candidates.map((candidate) => candidate.category));
+    const missing = optionInput.preferredCategories.filter((category) => !covered.has(category));
+    candidates = [
+      ...candidates,
+      ...buildEstimatedCandidates(missing).filter(
+        (candidate) => !optionInput.excludedFoodTypes.includes(candidate.foodType)
+      ),
+    ];
   }
+
+  // One person can only eat so much of a food group, however many products it has.
+  const categoryProteinCap = new Map<FoodCategory, number>();
+  for (const candidate of candidates) {
+    const cap = candidate.maxDailyQuantity * candidate.proteinPerBaseUnit;
+    categoryProteinCap.set(
+      candidate.category,
+      Math.max(categoryProteinCap.get(candidate.category) ?? 0, cap)
+    );
+  }
+  const categoryProtein = new Map<FoodCategory, number>();
 
   const quantities = new Map<string, number>();
   const categoryCounts = new Map<FoodCategory, number>();
@@ -248,6 +284,8 @@ function generateOption(
           remainingBudget,
           targetProteinGrams,
           existingQuantity,
+          (categoryProteinCap.get(candidate.category) ?? 0) -
+            (categoryProtein.get(candidate.category) ?? 0),
           strictShareCap,
           mode
         );
@@ -256,6 +294,10 @@ function generateOption(
 
         quantities.set(candidate.id, existingQuantity + allocation.quantity);
         categoryCounts.set(candidate.category, (categoryCounts.get(candidate.category) ?? 0) + 1);
+        categoryProtein.set(
+          candidate.category,
+          (categoryProtein.get(candidate.category) ?? 0) + allocation.protein
+        );
         remainingProtein -= allocation.protein;
         remainingBudget -= allocation.cost;
       }
@@ -283,7 +325,8 @@ function generateOption(
       targetProteinGrams,
       budgetPerDay,
       summary.proteinGap,
-      mode
+      mode,
+      optionInput.preferredCategories.length > 0
     ),
   };
 }
